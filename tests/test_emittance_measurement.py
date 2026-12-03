@@ -32,7 +32,7 @@ class EmittanceMeasurementTest(TestCase):
             "TURN_ON",
             "DEGAUSS",
         ]
-        self.ctrl_options_patch = patch("epics.PV.get_ctrlvars", new_callable=Mock)
+        self.ctrl_options_patch = patch("slac_devices.pv.PV.get_ctrlvars", new_callable=Mock)
         self.mock_ctrl_options = self.ctrl_options_patch.start()
         self.mock_ctrl_options.return_value = {"enum_strs": tuple(self.options)}
         self.magnet_collection = create_magnet(area="GUNB")
