@@ -16,23 +16,23 @@ def initialize_otf_with_retry(device, logger=logger, max_attempts=3):
     for attempt in range(1, max_attempts + 1):
         logger.info(
             "Starting OTF scan on %s (Attempt %s/%s)...",
-            device.name,
+            device.device_name,
             attempt,
             max_attempts,
         )
         device.start_scan()
 
         if slac_measurements.utils.wait_until(
-            lambda: device.homed and device.on_status
+            lambda: device.get("homed") and device.get("on_status")
         ):
-            logger.info("%s is homed and on.", device.name)
+            logger.info("%s is homed and on.", device.device_name)
             return
 
         logger.warning(
             "%s did not become homed and on - retrying...",
-            device.name,
+            device.device_name,
         )
 
     raise RuntimeError(
-        f"Failed to initialize {device.name} after {max_attempts} attempts."
+        f"Failed to initialize {device.device_name} after {max_attempts} attempts."
     )

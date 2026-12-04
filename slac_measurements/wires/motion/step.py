@@ -17,36 +17,36 @@ def initialize_step_with_retry(device, logger=logger, max_attempts=3):
 
     initialize is idempotent — skip if wire is already enabled.
     """
-    if device.enabled:
-        logger.info("%s is already enabled.", device.name)
+    if device.get("enabled"):
+        logger.info("%s is already enabled.", device.device_name)
         return
 
     for attempt in range(1, max_attempts + 1):
         logger.info(
             "Initializing %s for step scan (Attempt %s/%s)...",
-            device.name,
+            device.device_name,
             attempt,
             max_attempts,
         )
         device.initialize()
 
-        if slac_measurements.utils.wait_until(lambda: device.enabled):
-            logger.info("%s initialized (enabled is True).", device.name)
+        if slac_measurements.utils.wait_until(lambda: device.get("enabled")):
+            logger.info("%s initialized (enabled is True).", device.device_name)
             return
 
-        logger.warning("%s did not enable - retrying...", device.name)
+        logger.warning("%s did not enable - retrying...", device.device_name)
 
     raise RuntimeError(
-        f"Failed to initialize {device.name} after {max_attempts} attempts."
+        f"Failed to initialize {device.device_name} after {max_attempts} attempts."
     )
 
 
 def get_step_positions(device):
     """Return sorted inner and outer positions for active profiles."""
     positions = []
-    for profile in device.active_profiles():
+    for profile in device.get_active_profiles():
         for mode in ["inner", "outer"]:
-            positions.append(getattr(device, f"{profile}_wire_{mode}"))
+            positions.append(device.get(f"{profile}_wire_{mode}"))
     return sorted(positions)
 
 
@@ -65,15 +65,15 @@ def move_to_step_position(
     ``record_rate`` is the rate (Hz) shots are recorded at; it sets the
     data-taking speed. Buffered callers should pass the collection's
     ``_wire_rate()`` so the speed matches the buffer sizing. Defaults to
-    ``device.beam_rate`` (correct only when no rate mask applies).
+    ``device.get("beam_rate")`` (correct only when no rate mask applies).
     """
 
     def calculate_speed():
         if position_index % 2 == 0:
-            return int(device.speed_max)
-        rate = device.beam_rate if record_rate is None else record_rate
+            return int(device.get("speed_max"))
+        rate = device.get("beam_rate") if record_rate is None else record_rate
         position_delta = positions[position_index] - positions[position_index - 1]
-        speed = (position_delta / device.scan_pulses) * rate
+        speed = (position_delta / device.get("scan_pulses")) * rate
         return int(speed)
 
     logger.info(
@@ -87,18 +87,18 @@ def move_to_step_position(
     # The IOC clamps commanded speed to speed_max; time the move at the speed
     # the motor will actually run.
     timeout_s = _move_timeout_s(
-        abs(position - device.motor_rbv), min(speed, device.speed_max)
+        abs(position - device.get("motor_rbv")), min(speed, device.get("speed_max"))
     )
 
-    device.speed = speed
-    device.motor = position
+    device.put("speed", speed)
+    device.put("motor", position)
 
     if not slac_measurements.utils.wait_until(
-        lambda: abs(device.motor_rbv - position) < _WIRE_TOLERANCE,
+        lambda: abs(device.get("motor_rbv") - position) < _WIRE_TOLERANCE,
         timeout=timeout_s,
     ):
         raise RuntimeError(
-            f"{device.name} did not reach position {position} after {timeout_s:.1f}s."
+            f"{device.device_name} did not reach position {position} after {timeout_s:.1f}s."
         )
 
 

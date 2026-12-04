@@ -48,7 +48,7 @@ class StepWireMeasurementCollection(BaseWireMeasurementCollection):
         self.beam_profile_device.retract()
         time.sleep(_WIRE_RETRACT_WAIT)
 
-        wire_position = self.beam_profile_device.motor_rbv
+        wire_position = self.beam_profile_device.get("motor_rbv")
         self.logger.info(
             "Wire retraction command issued. Motor position: %s",
             wire_position,

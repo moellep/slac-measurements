@@ -43,7 +43,7 @@ def run_beamless_step_scan(
     Returns
     -------
     WireMeasurementCollectionResult
-        Position array in raw_data[device.name], metadata with scan ranges.
+        Position array in raw_data[device.device_name], metadata with scan ranges.
     """
     initialize_step_with_retry(device, logger)
     positions = get_step_positions(device)
@@ -70,24 +70,24 @@ def run_beamless_step_scan(
         )
 
     metadata = MeasurementMetadata(
-        wire_name=device.name,
-        area=device.area,
+        wire_name=device.device_name,
+        area=device.meta.area,
         beampath=None,
         detectors=None,
         default_detector=None,
         scan_ranges={
-            "x": tuple(device.x_range),
-            "y": tuple(device.y_range),
-            "u": tuple(device.u_range),
+            "x": tuple(device.get_range("x")),
+            "y": tuple(device.get_range("y")),
+            "u": tuple(device.get_range("u")),
         },
         timestamp=datetime.now(),
-        active_profiles=device.active_profiles(),
-        install_angle=device.install_angle,
+        active_profiles=device.get_active_profiles(),
+        install_angle=device.get("install_angle"),
         notes="beamless step motion test",
     )
 
     return WireMeasurementCollectionResult(
-        raw_data={device.name: np.array(recorded)},
+        raw_data={device.device_name: np.array(recorded)},
         metadata=metadata,
     )
 

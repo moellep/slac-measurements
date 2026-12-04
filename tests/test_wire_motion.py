@@ -12,9 +12,8 @@ from slac_measurements.wires.motion.utils import poll_motor_rbv, SETTLE_COUNT
 
 class InitializeStepWithRetryTest(TestCase):
     def _make_device(self, enabled=False):
-        device = MagicMock()
-        device.name = "TEST_WIRE"
-        device.enabled = enabled
+        device = _wire()
+        device.values["enabled"] = enabled
         return device
 
     @patch("slac_measurements.utils.wait_until", return_value=True)
@@ -47,22 +46,22 @@ class InitializeStepWithRetryTest(TestCase):
 
 class GetStepPositionsTest(TestCase):
     def test_returns_sorted_inner_outer_positions(self):
-        device = MagicMock()
-        device.active_profiles.return_value = ["x", "y"]
-        device.x_wire_inner = 200
-        device.x_wire_outer = 500
-        device.y_wire_inner = 800
-        device.y_wire_outer = 1100
+        device = _wire()
+        device.get_active_profiles.return_value = ["x", "y"]
+        device.values["x_wire_inner"] = 200
+        device.values["x_wire_outer"] = 500
+        device.values["y_wire_inner"] = 800
+        device.values["y_wire_outer"] = 1100
 
         positions = get_step_positions(device)
 
         self.assertEqual(positions, [200, 500, 800, 1100])
 
     def test_single_profile(self):
-        device = MagicMock()
-        device.active_profiles.return_value = ["x"]
-        device.x_wire_inner = 100
-        device.x_wire_outer = 300
+        device = _wire()
+        device.get_active_profiles.return_value = ["x"]
+        device.values["x_wire_inner"] = 100
+        device.values["x_wire_outer"] = 300
 
         positions = get_step_positions(device)
 
@@ -71,12 +70,11 @@ class GetStepPositionsTest(TestCase):
 
 class MoveToStepPositionTest(TestCase):
     def _make_device(self, motor_rbv=0):
-        device = MagicMock()
-        device.name = "TEST_WIRE"
-        device.motor_rbv = motor_rbv
-        device.speed_max = 5000
-        device.scan_pulses = 350
-        device.beam_rate = 120
+        device = _wire()
+        device.values["motor_rbv"] = motor_rbv
+        device.values["speed_max"] = 5000
+        device.values["scan_pulses"] = 350
+        device.values["beam_rate"] = 120
         return device
 
     @patch("slac_measurements.utils.wait_until", return_value=True)
@@ -92,7 +90,7 @@ class MoveToStepPositionTest(TestCase):
             positions=positions,
         )
 
-        self.assertEqual(device.motor, 500)
+        self.assertEqual(device.values["motor"], 500)
 
     @patch("slac_measurements.utils.wait_until", return_value=True)
     def test_even_index_uses_max_speed(self, mock_wait):
@@ -107,13 +105,13 @@ class MoveToStepPositionTest(TestCase):
             positions=positions,
         )
 
-        self.assertEqual(device.speed, int(device.speed_max))
+        self.assertEqual(device.values["speed"], int(device.values["speed_max"]))
 
     @patch("slac_measurements.utils.wait_until", return_value=True)
     def test_odd_index_calculates_speed_from_delta(self, mock_wait):
         device = self._make_device()
-        device.scan_pulses = 350
-        device.beam_rate = 120
+        device.values["scan_pulses"] = 350
+        device.values["beam_rate"] = 120
         positions = [100, 500]
 
         move_to_step_position(
@@ -125,7 +123,7 @@ class MoveToStepPositionTest(TestCase):
         )
 
         expected_speed = int((400 / 350) * 120)
-        self.assertEqual(device.speed, expected_speed)
+        self.assertEqual(device.values["speed"], expected_speed)
 
     @patch("slac_measurements.utils.wait_until", return_value=True)
     def test_slow_data_move_timeout_scales_with_duration(self, mock_wait):
@@ -148,7 +146,7 @@ class MoveToStepPositionTest(TestCase):
     def test_long_move_timeout_uses_margin(self, mock_wait):
         # 1000 um at 10 um/s = 100 s: 1.25x margin (125 s) beats +10 s.
         device = self._make_device(motor_rbv=0)
-        device.scan_pulses = 100
+        device.values["scan_pulses"] = 100
         move_to_step_position(
             device=device,
             position=1000,
@@ -164,7 +162,7 @@ class MoveToStepPositionTest(TestCase):
         # Requested 10000 um/s > speed_max 5000: IOC runs at 5000, so the
         # 100000 um move takes 20 s -> timeout max(25, 30) = 30 s.
         device = self._make_device(motor_rbv=0)
-        device.scan_pulses = 100
+        device.values["scan_pulses"] = 100
         move_to_step_position(
             device=device,
             position=100000,
@@ -173,14 +171,14 @@ class MoveToStepPositionTest(TestCase):
             positions=[0, 100000],
             record_rate=10,
         )
-        self.assertEqual(device.speed, 10000)
+        self.assertEqual(device.values["speed"], 10000)
         self.assertAlmostEqual(mock_wait.call_args.kwargs["timeout"], 30.0)
 
     @patch("slac_measurements.utils.wait_until", return_value=True)
     def test_zero_speed_uses_default_timeout(self, mock_wait):
         # Beamless step test: beam_rate 0 -> speed 0; still moves, 10 s wait.
         device = self._make_device(motor_rbv=0)
-        device.beam_rate = 0
+        device.values["beam_rate"] = 0
         move_to_step_position(
             device=device,
             position=1000,
@@ -188,7 +186,7 @@ class MoveToStepPositionTest(TestCase):
             total_positions=2,
             positions=[0, 1000],
         )
-        self.assertEqual(device.motor, 1000)
+        self.assertEqual(device.values["motor"], 1000)
         self.assertEqual(mock_wait.call_args.kwargs["timeout"], 10.0)
 
     @patch("slac_measurements.utils.wait_until", return_value=False)
@@ -209,10 +207,9 @@ class MoveToStepPositionTest(TestCase):
 
 class InitializeOTFWithRetryTest(TestCase):
     def _make_device(self, homed=False, on_status=False):
-        device = MagicMock()
-        device.name = "TEST_WIRE"
-        device.homed = homed
-        device.on_status = on_status
+        device = _wire()
+        device.values["homed"] = homed
+        device.values["on_status"] = on_status
         return device
 
     @patch("slac_measurements.utils.wait_until", return_value=True)
@@ -246,15 +243,12 @@ class InitializeOTFWithRetryTest(TestCase):
 class PollMotorRBVTest(TestCase):
     @patch("time.sleep")
     def test_returns_positions_after_settling(self, mock_sleep):
-        device = MagicMock()
+        device = _wire()
         # Simulate: moving (large jumps), then settling (small changes)
         moving = [float(i * 100) for i in range(5)]
         settled = [500.0] * (SETTLE_COUNT + 1)
         all_positions = moving + settled
-        device.motor_rbv = all_positions[0]
-        type(device).motor_rbv = property(
-            lambda self, pos=iter(all_positions): next(pos)
-        )
+        device.get.side_effect = lambda n, p=iter(all_positions): next(p)
 
         result = poll_motor_rbv(device, poll_interval_s=0)
 
@@ -263,11 +257,21 @@ class PollMotorRBVTest(TestCase):
 
     @patch("time.sleep")
     def test_immediate_settle_if_not_moving(self, mock_sleep):
-        device = MagicMock()
+        device = _wire()
         # Wire is already stationary
         stationary = [1000.0] * (SETTLE_COUNT + 2)
-        type(device).motor_rbv = property(lambda self, pos=iter(stationary): next(pos))
+        device.get.side_effect = lambda n, p=iter(stationary): next(p)
 
         result = poll_motor_rbv(device, poll_interval_s=0)
 
         self.assertEqual(len(result), SETTLE_COUNT + 1)
+
+
+def _wire(**values):
+    """Mock Wire whose get and put read and write ``values``"""
+    d = MagicMock()
+    d.device_name = "TEST_WIRE"
+    d.values = values
+    d.get.side_effect = lambda n: d.values[n]
+    d.put.side_effect = lambda n, v: d.values.__setitem__(n, v)
+    return d

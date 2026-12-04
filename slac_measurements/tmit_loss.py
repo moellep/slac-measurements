@@ -32,8 +32,8 @@ class TMITLoss(Measurement):
             raise LookupError("No BPMs found in beampath.")
         self.bpms = dict(sorted(all_bpms.items(), key=lambda item: item[1].z_location))
 
-        bpms_upstream = self.beam_profile_device.metadata.tmitloss.upstream
-        bpms_downstream = self.beam_profile_device.metadata.tmitloss.downstream
+        bpms_upstream = self.beam_profile_device.meta.tmitloss["upstream"]
+        bpms_downstream = self.beam_profile_device.meta.tmitloss["downstream"]
         bpm_names = list(self.bpms.keys())
         self.idx_upstream = [
             bpm_names.index(name) for name in bpms_upstream if name in self.bpms

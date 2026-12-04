@@ -22,7 +22,7 @@ def poll_motor_rbv(
     start = time.monotonic()
 
     while True:
-        pos = device.motor_rbv
+        pos = device.get("motor_rbv")
         positions.append(pos)
 
         if len(positions) > 1:

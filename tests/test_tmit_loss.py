@@ -63,13 +63,11 @@ def _make_mock_beampath(bpm_dict, buffer_data=None):
 
 
 def _make_wire(bpms_before, bpms_after):
-    """Create a Wire instance with metadata listing upstream/downstream BPM names."""
-    tmitloss = MagicMock()
-    tmitloss.upstream = bpms_before
-    tmitloss.downstream = bpms_after
-    metadata = MagicMock()
-    metadata.tmitloss = tmitloss
-    wire = Wire.model_construct(metadata=metadata)
+    """Create a Wire with metadata listing upstream/downstream BPM names."""
+    from pykern.pkcollections import PKDict
+
+    wire = MagicMock(spec=Wire)
+    wire.meta = PKDict(tmitloss={"upstream": bpms_before, "downstream": bpms_after})
     return wire
 
 

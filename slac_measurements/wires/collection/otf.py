@@ -32,7 +32,7 @@ class OTFWireMeasurementCollection(BaseWireMeasurementCollection):
                     )
                 time.sleep(0.1)
                 if i % 10 == 0:
-                    wire_position = self.beam_profile_device.motor_rbv
+                    wire_position = self.beam_profile_device.get("motor_rbv")
                     self.logger.info("Wire position: %s", wire_position)
                 i += 1
 

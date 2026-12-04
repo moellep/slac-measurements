@@ -161,7 +161,7 @@ class BaseWireMeasurementCollection(
 
         self.logger.info("Creating device dictionary...")
 
-        devices = {self.beam_profile_device.name: self.beam_profile_device}
+        devices = {self.beam_profile_device.device_name: self.beam_profile_device}
 
         for ds in self._detector_strings:
             name, area = split_detector_string(ds)
@@ -170,18 +170,18 @@ class BaseWireMeasurementCollection(
                 devices[name] = detector
 
         # Add jitter correction BPMs if defined
-        jitter_bpm_names = self.beam_profile_device.metadata.jitter_bpms
+        jitter_bpm_names = self.beam_profile_device.meta.get("jitter_bpms")
         if jitter_bpm_names:
-            area = self.beam_profile_device.area
+            area = self.beam_profile_device.meta.area
             for name in jitter_bpm_names:
                 bpm = _instantiate_device(name, area)
                 if bpm is not None:
                     devices[name] = bpm
 
         # Add charge toroid devices if defined
-        charge_toroid_names = self.beam_profile_device.metadata.charge_toroids
+        charge_toroid_names = self.beam_profile_device.meta.get("charge_toroids")
         if charge_toroid_names:
-            area = self.beam_profile_device.area
+            area = self.beam_profile_device.meta.area
             for name in charge_toroid_names:
                 if name in devices:
                     continue
@@ -203,23 +203,23 @@ class BaseWireMeasurementCollection(
             """Return dictionary of scan ranges for x, y, and u motors."""
 
             return {
-                "x": self.beam_profile_device.x_range,
-                "y": self.beam_profile_device.y_range,
-                "u": self.beam_profile_device.u_range,
+                "x": self.beam_profile_device.get_range("x"),
+                "y": self.beam_profile_device.get_range("y"),
+                "u": self.beam_profile_device.get_range("u"),
             }
 
         return MeasurementMetadata(
-            wire_name=self.beam_profile_device.name,
+            wire_name=self.beam_profile_device.device_name,
             buffer_number=self.buffer.number,
-            area=self.beam_profile_device.area,
+            area=self.beam_profile_device.meta.area,
             beampath=self.beampath,
             detectors=self.detectors,
             default_detector=_get_default_detector(),
             scan_ranges=_get_scan_ranges(),
             timestamp=None,
-            active_profiles=self.beam_profile_device.active_profiles(),
-            install_angle=self.beam_profile_device.install_angle,
-            charge_toroids=self.beam_profile_device.metadata.charge_toroids,
+            active_profiles=self.beam_profile_device.get_active_profiles(),
+            install_angle=self.beam_profile_device.get("install_angle"),
+            charge_toroids=self.beam_profile_device.meta.get("charge_toroids"),
             notes=None,
         )
 
@@ -231,12 +231,12 @@ class BaseWireMeasurementCollection(
         ``position[i]`` and ``detector[i]`` correspond to the same BSA pulse.
         """
 
-        charge_toroid_names = self.beam_profile_device.metadata.charge_toroids or []
+        charge_toroid_names = self.beam_profile_device.meta.get("charge_toroids") or []
 
         def _get_buffer_collection_method(device_name: str) -> str | None:
             """Determine the buffer collection method for a given device based on its name."""
 
-            if device_name == self.beam_profile_device.name:
+            if device_name == self.beam_profile_device.device_name:
                 return "position_buffer"
             elif device_name.startswith("LBLM"):
                 return "fast_buffer"
@@ -249,8 +249,8 @@ class BaseWireMeasurementCollection(
             else:
                 return None
 
-        wire_device = self.devices[self.beam_profile_device.name]
-        position_pv = f"{wire_device.controls_information.control_name}:POSN"
+        wire_device = self.devices[self.beam_profile_device.device_name]
+        position_pv = f"{wire_device.meta.cs_name}:POSN"
         self.buffer.calibrate_trim(position_pv)
 
         self.logger.info("Getting data from timing buffer ...")
@@ -294,9 +294,9 @@ class BaseWireMeasurementCollection(
             self.buffer = slac_measurements.wires.collection.buffer.reserve_buffer(
                 beampath=self.beampath,
                 logger=self.logger,
-                pulses=self.beam_profile_device.scan_pulses,
-                beam_rate=self.beam_profile_device.beam_rate,
-                area=self.beam_profile_device.area,
+                pulses=self.beam_profile_device.get("scan_pulses"),
+                beam_rate=self.beam_profile_device.get("beam_rate"),
+                area=self.beam_profile_device.meta.area,
                 wire_follows_buffer_rate=self._WIRE_FOLLOWS_BUFFER_RATE,
             )
 
@@ -308,7 +308,7 @@ class BaseWireMeasurementCollection(
         Lower than the beam rate when a BYKIK rate mask is applied.
         """
         return slac_measurements.wires.collection.buffer.effective_rate(
-            self.beam_profile_device.beam_rate,
+            self.beam_profile_device.get("beam_rate"),
             slac_measurements.wires.collection.buffer.rate_limit_hz(self.buffer),
         )
 
@@ -321,7 +321,7 @@ class BaseWireMeasurementCollection(
         """
         if self._WIRE_FOLLOWS_BUFFER_RATE:
             return self._effective_buffer_rate()
-        return self.beam_profile_device.beam_rate
+        return self.beam_profile_device.get("beam_rate")
 
     def _calculate_acquisition_timeout_s(self) -> float:
         """Return timeout above minimum expected buffer acquisition time."""
@@ -364,8 +364,8 @@ class BaseWireMeasurementCollection(
         self.logger.propagate = False
 
         config = resolve_detectors(
-            self.beam_profile_device.metadata.detectors,
-            self.beam_profile_device.metadata.default_detector,
+            self.beam_profile_device.meta.detectors,
+            self.beam_profile_device.meta.default_detector,
             self.beampath,
         )
         self._detector_strings = config.raw_strings

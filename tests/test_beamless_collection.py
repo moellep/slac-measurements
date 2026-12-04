@@ -11,18 +11,18 @@ from slac_measurements.wires.motion.step import _WIRE_RETRACT_WAIT
 
 class BeamlessStepScanTest(TestCase):
     def _make_device(self):
+        from pykern.pkcollections import PKDict
+
         device = MagicMock()
-        device.name = "WIRE:TEST:100"
-        device.area = "L3"
-        device.x_range = [100, 500]
-        device.y_range = [800, 1200]
-        device.u_range = [0, 0]
-        device.active_profiles.return_value = ["x", "y"]
-        device.install_angle = 45.0
-        device.x_wire_inner = 100
-        device.x_wire_outer = 500
-        device.y_wire_inner = 800
-        device.y_wire_outer = 1200
+        device.device_name = "WIRE:TEST:100"
+        device.meta = PKDict(area="L3")
+        r = PKDict(x=[100, 500], y=[800, 1200], u=[0, 0])
+        device.get_range.side_effect = lambda p: r[p]
+        device.get_active_profiles.return_value = ["x", "y"]
+        v = PKDict(install_angle=45.0)
+        for k, (i, o) in r.items():
+            v[f"{k}_wire_inner"], v[f"{k}_wire_outer"] = i, o
+        device.get.side_effect = v.__getitem__
         return device
 
     @patch("slac_measurements.wires.collection.beamless_step.poll_motor_rbv")
@@ -99,14 +99,18 @@ class BeamlessStepScanTest(TestCase):
 
 class BeamlessOTFScanTest(TestCase):
     def _make_device(self):
+        from pykern.pkcollections import PKDict
+
         device = MagicMock()
-        device.name = "WIRE:TEST:200"
-        device.area = "L2"
-        device.x_range = [0, 1000]
-        device.y_range = [500, 1500]
-        device.u_range = [0, 0]
-        device.active_profiles.return_value = ["x"]
-        device.install_angle = 0.0
+        device.device_name = "WIRE:TEST:200"
+        device.meta = PKDict(area="L2")
+        r = PKDict(x=[0, 1000], y=[500, 1500], u=[0, 0])
+        device.get_range.side_effect = lambda p: r[p]
+        device.get_active_profiles.return_value = ["x"]
+        v = PKDict(install_angle=0.0)
+        for k, (i, o) in r.items():
+            v[f"{k}_wire_inner"], v[f"{k}_wire_outer"] = i, o
+        device.get.side_effect = v.__getitem__
         return device
 
     @patch("slac_measurements.wires.collection.beamless_otf.poll_motor_rbv")

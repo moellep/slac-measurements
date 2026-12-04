@@ -117,7 +117,7 @@ class CalculateBufferPointsTest(TestCase):
 def _collection(beam_rate, rate_limit_hz, n_measurements=1200):
     """Minimal stand-in for a collection; avoids the log-dir setup validator."""
     fake = SimpleNamespace(
-        beam_profile_device=SimpleNamespace(beam_rate=beam_rate),
+        beam_profile_device=SimpleNamespace(get={"beam_rate": beam_rate}.__getitem__),
         buffer=SimpleNamespace(
             n_measurements=n_measurements, rate_limit_hz=rate_limit_hz
         ),
@@ -178,10 +178,11 @@ class EffectiveRateTest(TestCase):
 class StepSpeedRateTest(TestCase):
     def _device(self):
         device = MagicMock()
-        device.speed_max = 5000
-        device.scan_pulses = 100
-        device.beam_rate = 120
-        device.motor_rbv = 100
+        device.values = dict(
+            speed_max=5000, scan_pulses=100, beam_rate=120, motor_rbv=100
+        )
+        device.get.side_effect = device.values.__getitem__
+        device.put.side_effect = device.values.__setitem__
         return device
 
     def _move(self, device, **kwargs):
@@ -201,9 +202,9 @@ class StepSpeedRateTest(TestCase):
         device = self._device()
         self._move(device)
         # 1000 um / 100 pulses * 120 Hz
-        self.assertEqual(device.speed, 1200)
+        self.assertEqual(device.values["speed"], 1200)
 
     def test_record_rate_overrides_beam_rate(self, _wait):
         device = self._device()
         self._move(device, record_rate=30.0)
-        self.assertEqual(device.speed, 300)
+        self.assertEqual(device.values["speed"], 300)
