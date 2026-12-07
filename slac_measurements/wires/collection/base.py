@@ -17,7 +17,7 @@ from slac_measurements.wires.collection.results import (
 )
 from slac_measurements.wires.detector_util import (
     resolve_detectors,
-    split_detector_string,
+    strip_colon_suffix,
 )
 
 _LOG_DIR = Path("/u1/lcls/physics/data/wire_scan/logs")
@@ -120,11 +120,12 @@ class BaseWireMeasurementCollection(
     def _create_device_dictionary(self) -> dict:
         """Create dictionary of required devices. Includes the wire device and detectors."""
 
-        def _instantiate_device(name: str, area: str):
-            """Instantiate a single device by name and area."""
+        import slac_devices.element
+        import slac_devices.reader
+        import slac_measurements.tmit_loss
 
-            import slac_devices.reader
-            import slac_measurements.tmit_loss
+        def _instantiate_device(name: str):
+            """Instantiate a single device by name, or None to skip it."""
 
             if name == "TMITLOSS":
                 return slac_measurements.tmit_loss.TMITLoss(
@@ -132,62 +133,26 @@ class BaseWireMeasurementCollection(
                     beam_profile_device=self.beam_profile_device,
                     beampath=self.beampath,
                 )
-
-            create_by_prefix = {
-                "LBLM": slac_devices.reader.create_lblm,
-                "PMT": slac_devices.reader.create_pmt,
-                "BPM": slac_devices.reader.create_bpm,
-                "IM": slac_devices.reader.create_toroid,
-            }
-
-            creator = next(
-                (
-                    f
-                    for prefix, f in create_by_prefix.items()
-                    if name.startswith(prefix)
-                ),
-                None,
-            )
-
-            if creator is None:
-                self.logger.warning("Unknown device type '%s'. Skipping.", name)
+            try:
+                return slac_devices.reader.create_device(name)
+            except slac_devices.element.DeviceError as e:
+                self.logger.warning("Skipping device %s: %s", name, e)
                 return None
-
-            device = creator(area=area, name=name)
-            if device is None:
-                self.logger.warning("Device creation for %s returned None.", name)
-
-            return device
 
         self.logger.info("Creating device dictionary...")
 
         devices = {self.beam_profile_device.device_name: self.beam_profile_device}
-
-        for ds in self._detector_strings:
-            name, area = split_detector_string(ds)
-            detector = _instantiate_device(name, area)
-            if detector is not None:
-                devices[name] = detector
-
-        # Add jitter correction BPMs if defined
-        jitter_bpm_names = self.beam_profile_device.meta.get("jitter_bpms")
-        if jitter_bpm_names:
-            area = self.beam_profile_device.meta.area
-            for name in jitter_bpm_names:
-                bpm = _instantiate_device(name, area)
-                if bpm is not None:
-                    devices[name] = bpm
-
-        # Add charge toroid devices if defined
-        charge_toroid_names = self.beam_profile_device.meta.get("charge_toroids")
-        if charge_toroid_names:
-            area = self.beam_profile_device.meta.area
-            for name in charge_toroid_names:
-                if name in devices:
-                    continue
-                device = _instantiate_device(name, area)
-                if device is not None:
-                    devices[name] = device
+        m = self.beam_profile_device.meta
+        for name in (
+            [strip_colon_suffix(s) for s in self._detector_strings]
+            + (m.get("jitter_bpms") or [])
+            + (m.get("charge_toroids") or [])
+        ):
+            if name in devices:
+                continue
+            d = _instantiate_device(name)
+            if d is not None:
+                devices[name] = d
 
         self.logger.info("Device dictionary built.")
         return devices
@@ -231,25 +196,13 @@ class BaseWireMeasurementCollection(
         ``position[i]`` and ``detector[i]`` correspond to the same BSA pulse.
         """
 
+        import slac_devices.bpm
+        import slac_measurements.tmit_loss
+
         charge_toroid_names = self.beam_profile_device.meta.get("charge_toroids") or []
 
-        def _get_buffer_collection_method(device_name: str) -> str | None:
-            """Determine the buffer collection method for a given device based on its name."""
-
-            if device_name == self.beam_profile_device.device_name:
-                return "position_buffer"
-            elif device_name.startswith("LBLM"):
-                return "scan_buffer"
-            elif device_name.startswith("PMT"):
-                return "scan_buffer"
-            elif device_name.startswith("IM"):
-                return "tmit_buffer"
-            elif device_name.startswith("BPM"):
-                return "scan_buffer"
-            else:
-                return None
-
         wire_device = self.devices[self.beam_profile_device.device_name]
+        # POSIT: same PV as Wire.scan_buffer
         position_pv = f"{wire_device.meta.cs_name}:POSN"
         self.buffer.calibrate_trim(position_pv)
 
@@ -258,20 +211,16 @@ class BaseWireMeasurementCollection(
         def _collect_device_data(device_name: str):
             """Collect data for a given device."""
 
-            device = self.devices[device_name]
-            buffer_method = _get_buffer_collection_method(device_name)
-
-            if buffer_method is None:
-                return device.measure()
-
-            result = getattr(device, buffer_method)(
-                self.buffer, retries=3, retry_delay=3.0, pad=True
-            )
-            if device_name.startswith("BPM") and device_name in charge_toroid_names:
-                result["tmit"] = device.buffer_data(
-                    self.buffer, "tmit", retries=3, retry_delay=3.0, pad=True
-                )
-            return result
+            d = self.devices[device_name]
+            if isinstance(d, slac_measurements.tmit_loss.TMITLoss):
+                return d.measure()
+            k = dict(retries=3, retry_delay=3.0, pad=True)
+            rv = d.scan_buffer(self.buffer, **k)
+            if device_name in charge_toroid_names and isinstance(
+                d, slac_devices.bpm.BPM
+            ):
+                rv["tmit"] = d.buffer_data(self.buffer, "tmit", **k)
+            return rv
 
         data = {name: _collect_device_data(name) for name in self.devices.keys()}
         self.logger.info("Data retrieved from buffer. Scan complete.")
