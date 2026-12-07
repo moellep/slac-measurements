@@ -239,7 +239,7 @@ class BaseWireMeasurementCollection(
             if device_name == self.beam_profile_device.device_name:
                 return "position_buffer"
             elif device_name.startswith("LBLM"):
-                return "fast_buffer"
+                return "scan_buffer"
             elif device_name.startswith("PMT"):
                 return "scan_buffer"
             elif device_name.startswith("IM"):
