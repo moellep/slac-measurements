@@ -26,7 +26,7 @@ def run_beamless_otf_scan(
     Parameters
     ----------
     device : Wire
-        Initialized wire device (from slac_devices.reader.create_wire).
+        Initialized wire device (from slac_devices.reader.create_device).
     poll_interval_s : float
         Seconds between RBV reads (default 0.05 = 20 Hz).
 

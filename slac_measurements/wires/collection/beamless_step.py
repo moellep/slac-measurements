@@ -38,7 +38,7 @@ def run_beamless_step_scan(
     Parameters
     ----------
     device : Wire
-        Initialized wire device (from slac_devices.reader.create_wire).
+        Initialized wire device (from slac_devices.reader.create_device).
 
     Returns
     -------
