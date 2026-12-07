@@ -43,22 +43,20 @@ class _TestBuffer(Buffer):
 
 def _make_mock_bpm(name, z_location, control_name):
     """Create a mock BPM with a name, z_location, and control_name."""
+    from pykern.pkcollections import PKDict
+
     bpm = MagicMock()
-    bpm.z_location = z_location
-    bpm.name = name
-    bpm.controls_information.control_name = control_name
+    bpm.device_name = name
+    bpm.meta = PKDict(sum_l_meters=z_location, cs_name=control_name)
     return bpm
 
 
 def _make_mock_beampath(bpm_dict, buffer_data=None):
-    """Create a mock Beampath with .bpms and .areas for get_buffer_data."""
+    """Create a mock Beampath with .bpms whose buffer_data returns buffer_data[name]."""
     beampath = MagicMock()
     beampath.bpms = bpm_dict
-
-    area = MagicMock()
-    area.bpm_collection.get_buffer_data.return_value = buffer_data or {}
-    beampath.areas.values.return_value = [area]
-
+    for n, v in (buffer_data or {}).items():
+        bpm_dict[n].buffer_data.return_value = v
     return beampath
 
 

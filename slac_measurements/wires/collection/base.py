@@ -245,7 +245,7 @@ class BaseWireMeasurementCollection(
             elif device_name.startswith("IM"):
                 return "tmit_buffer"
             elif device_name.startswith("BPM"):
-                return "bpm_buffer"
+                return "scan_buffer"
             else:
                 return None
 
@@ -264,24 +264,14 @@ class BaseWireMeasurementCollection(
             if buffer_method is None:
                 return device.measure()
 
-            if buffer_method == "bpm_buffer":
-                result = {
-                    "x": device.x_buffer(
-                        self.buffer, retries=3, retry_delay=3.0, pad=True
-                    ),
-                    "y": device.y_buffer(
-                        self.buffer, retries=3, retry_delay=3.0, pad=True
-                    ),
-                }
-                if device_name in charge_toroid_names:
-                    result["tmit"] = device.tmit_buffer(
-                        self.buffer, retries=3, retry_delay=3.0, pad=True
-                    )
-                return result
-
-            return getattr(device, buffer_method)(
+            result = getattr(device, buffer_method)(
                 self.buffer, retries=3, retry_delay=3.0, pad=True
             )
+            if device_name.startswith("BPM") and device_name in charge_toroid_names:
+                result["tmit"] = device.buffer_data(
+                    self.buffer, "tmit", retries=3, retry_delay=3.0, pad=True
+                )
+            return result
 
         data = {name: _collect_device_data(name) for name in self.devices.keys()}
         self.logger.info("Data retrieved from buffer. Scan complete.")

@@ -30,7 +30,9 @@ class TMITLoss(Measurement):
         all_bpms = self._beampath_obj.bpms
         if not all_bpms:
             raise LookupError("No BPMs found in beampath.")
-        self.bpms = dict(sorted(all_bpms.items(), key=lambda item: item[1].z_location))
+        self.bpms = dict(
+            sorted(all_bpms.items(), key=lambda item: item[1].meta.sum_l_meters)
+        )
 
         bpms_upstream = self.beam_profile_device.meta.tmitloss["upstream"]
         bpms_downstream = self.beam_profile_device.meta.tmitloss["downstream"]
@@ -58,27 +60,19 @@ class TMITLoss(Measurement):
 
     def _get_bpm_data(self, trim_offset: int = 0) -> np.ndarray:
         """Collect TMIT buffer data from all BPMs. Returns shape (n_bpms, n_samples)."""
-        n_samples = self.buffer.n_measurements
-        bpm_names = list(self.bpms.keys())
-
         buf_kwargs = {"pad": True}
         if trim_offset > 0:
             buf_kwargs["trim_offset"] = trim_offset
+        return np.array([self._get_bpm_tmit(b, buf_kwargs) for b in self.bpms.values()])
 
-        all_data = {}
-        for area in self._beampath_obj.areas.values():
-            if area.bpm_collection:
-                all_data.update(
-                    area.bpm_collection.get_buffer_data(self.buffer, **buf_kwargs)
-                )
-
-        rows = [
-            np.asarray(all_data[name], dtype=float)
-            if name in all_data
-            else np.full(n_samples, np.nan)
-            for name in bpm_names
-        ]
-        return np.array(rows)
+    def _get_bpm_tmit(self, bpm, buf_kwargs: dict) -> np.ndarray:
+        """TMIT buffer data for one BPM, NaN when the buffer can't supply it."""
+        try:
+            return np.asarray(
+                bpm.buffer_data(self.buffer, "tmit", **buf_kwargs), dtype=float
+            )
+        except (TypeError, BufferError):
+            return np.full(self.buffer.n_measurements, np.nan)
 
     @staticmethod
     def _calc_tmit_loss(
