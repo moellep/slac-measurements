@@ -241,7 +241,7 @@ class BaseWireMeasurementCollection(
             elif device_name.startswith("LBLM"):
                 return "fast_buffer"
             elif device_name.startswith("PMT"):
-                return "qdcraw_buffer"
+                return "scan_buffer"
             elif device_name.startswith("IM"):
                 return "tmit_buffer"
             elif device_name.startswith("BPM"):
