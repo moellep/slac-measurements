@@ -33,7 +33,7 @@ def quad_scan_optics(
         time.sleep(2)
     model_live = _get_model_from_device(beam_profile_device, physics_model, use_design=False)
     rmat = model_live.get_rmat(
-        from_device=magnet.name,
+        from_device=magnet.device_name,
         to_device=beam_profile_device.device_name,
     )
     model_design = _get_model_from_device(beam_profile_device, physics_model, use_design=True)
@@ -52,12 +52,12 @@ def get_optics_after_magnet(
         time.sleep(2)
     model_live = _get_model_from_device(beam_profile_device, physics_model, use_design=False)
     full_rmat = model_live.get_rmat(
-        from_device=magnet.name,
+        from_device=magnet.device_name,
         to_device=beam_profile_device.device_name,
     )
     quad_rmat = model_live.get_rmat(
-        from_device=magnet.name,
-        to_device=magnet.name,
+        from_device=magnet.device_name,
+        to_device=magnet.device_name,
     )
     after_quad_rmat = full_rmat @ np.linalg.inv(quad_rmat)
     model_design = _get_model_from_device(beam_profile_device, physics_model, use_design=True)

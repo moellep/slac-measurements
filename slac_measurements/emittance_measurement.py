@@ -9,6 +9,7 @@ from pydantic import (
     ConfigDict,
     Field,
     SerializeAsAny,
+    field_serializer,
     field_validator,
     PositiveFloat,
 )
@@ -361,6 +362,11 @@ class QuadScanEmittance(Measurement):
     name: str = "quad_scan_emittance"
     model_config = ConfigDict(arbitrary_types_allowed=True)
 
+    @field_serializer("magnet")
+    def _serialize_magnet(self, magnet):
+        """Saved metadata: the magnet's slac-db metadata and accessor addresses"""
+        return magnet.meta_dump()
+
     @field_validator("rmat")
     def validate_rmat(cls, v, info):
         assert v.shape == (2, 2, 2)
@@ -413,11 +419,11 @@ class QuadScanEmittance(Measurement):
         # extract beam sizes from info
         scan_values, beam_sizes = self._get_beamsizes_scan_values_from_info()
 
-        magnet_length = self.magnet.metadata.l_eff
+        magnet_length = self.magnet.meta.get("l_eff")
         if magnet_length is None:
             raise ValueError(
                 "magnet length needs to be specified for magnet "
-                f"{self.magnet.name} to be used in emittance measurement"
+                f"{self.magnet.device_name} to be used in emittance measurement"
             )
 
         # organize data into arrays for use in `compute_emit_bmag`

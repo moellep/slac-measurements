@@ -3,8 +3,7 @@ from unittest import TestCase
 from unittest.mock import MagicMock, PropertyMock, patch, Mock
 import numpy as np
 
-from slac_devices.magnet import Magnet, MagnetMetadata
-from slac_devices.reader import create_magnet
+from slac_devices.magnet import Magnet
 from slac_devices.screen import Screen
 from slac_measurements.emittance_measurement import (
     MultiDeviceEmittance,
@@ -17,28 +16,6 @@ from slac_measurements.screen_profile import (
 
 
 class EmittanceMeasurementTest(TestCase):
-    def setUp(self) -> None:
-        self.options = [
-            "TRIM",
-            "PERTURB",
-            "BCON_TO_BDES",
-            "SAVE_BDES",
-            "LOAD_BDES",
-            "UNDO_BDES",
-            "DAC_ZERO",
-            "CALIB",
-            "STDZ",
-            "RESET",
-            "TURN_OFF",
-            "TURN_ON",
-            "DEGAUSS",
-        ]
-        self.ctrl_options_patch = patch("slac_devices.pv.PV.get_ctrlvars", new_callable=Mock)
-        self.mock_ctrl_options = self.ctrl_options_patch.start()
-        self.mock_ctrl_options.return_value = {"enum_strs": tuple(self.options)}
-        self.magnet_collection = create_magnet(area="GUNB")
-        return super().setUp()
-
     def test_measure_with_mocked_beamsize_measurement(self):
         """
         Test to verify correct emittance calculation based on data generated from a
@@ -133,9 +110,8 @@ class EmittanceMeasurementTest(TestCase):
 
                 # Mock magnet
                 mock_magnet = MagicMock(spec=Magnet)
-                mock_magnet.metadata = MagnetMetadata(
-                    area="test", beam_path=["test"], sum_l_meters=None, l_eff=0.1
-                )
+                mock_magnet.meta = {"l_eff": 0.1}
+                mock_magnet.meta_dump.return_value = {"device_name": "Q1"}
                 bctrl_mock = PropertyMock(return_value=0.0)
                 type(mock_magnet).bctrl = bctrl_mock
 
