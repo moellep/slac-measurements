@@ -11,16 +11,17 @@ import numpy as np
 
 class TestScreenBeamProfileMeasurement(unittest.TestCase):
     def setUp(self):
-        self.screen = MagicMock(Screen)
-        self.screen.resolution = 1.0
-
         # create a mock Screen device
+        self.screen = MagicMock(Screen)
+        self.screen.get.side_effect = {"resolution": 1.0}.__getitem__
+        self.screen.meta_dump.return_value = {"device_name": "OTR11"}
+
         def mock_get_image(*args):
             image = np.zeros((100, 100))
             image[40:60, 40:60] = 255
             return image
 
-        type(self.screen).image = property(mock_get_image)
+        self.screen.get_image.side_effect = mock_get_image
 
     def test_measure(self):
         measurement = ScreenBeamProfileMeasurement(beam_profile_device=self.screen)
@@ -37,11 +38,13 @@ class TestScreenBeamProfileMeasurement(unittest.TestCase):
         )
 
         assert result.metadata == measurement.model_dump()
+        assert result.metadata["beam_profile_device"] == {"device_name": "OTR11"}
 
     def test_off_center_centroid_is_xy(self):
         x, y = np.indices((100, 200))
         image = 255 * np.exp(-0.5 * (((x - 30) / 3) ** 2 + ((y - 140) / 6) ** 2))
-        type(self.screen).image = property(lambda *args: image)
+        self.screen.get_image.side_effect = None
+        self.screen.get_image.return_value = image
 
         for processor in [
             ImageProcessor(),

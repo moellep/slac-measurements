@@ -9,6 +9,17 @@ from slac_devices.screen import Screen
 from slac_devices.wire import Wire
 from slac_measurements.beam_profile import BeamProfileMeasurement
 
+_MEME_BEAM_PATHS = (
+    "CU_HXR",
+    "CU_SXR",
+    "CU_SPEC",
+    "SC_DIAG0",
+    "SC_BSYD",
+    "SC_HXR",
+    "SC_SXR",
+    "FACET2E",
+)
+
 
 def quad_scan_optics(
     magnet: Magnet, beam_profile_device: Union[Screen, Wire], physics_model="BMAD"
@@ -23,10 +34,10 @@ def quad_scan_optics(
     model_live = _get_model_from_device(beam_profile_device, physics_model, use_design=False)
     rmat = model_live.get_rmat(
         from_device=magnet.name,
-        to_device=beam_profile_device.name,
+        to_device=beam_profile_device.device_name,
     )
     model_design = _get_model_from_device(beam_profile_device, physics_model, use_design=True)
-    twiss = model_design.get_twiss(beam_profile_device.name, pos='beg')
+    twiss = model_design.get_twiss(beam_profile_device.device_name, pos='beg')
     return {"rmat": rmat, "design_twiss": twiss}
 
 
@@ -42,7 +53,7 @@ def get_optics_after_magnet(
     model_live = _get_model_from_device(beam_profile_device, physics_model, use_design=False)
     full_rmat = model_live.get_rmat(
         from_device=magnet.name,
-        to_device=beam_profile_device.name,
+        to_device=beam_profile_device.device_name,
     )
     quad_rmat = model_live.get_rmat(
         from_device=magnet.name,
@@ -50,7 +61,7 @@ def get_optics_after_magnet(
     )
     after_quad_rmat = full_rmat @ np.linalg.inv(quad_rmat)
     model_design = _get_model_from_device(beam_profile_device, physics_model, use_design=True)
-    twiss = model_design.get_twiss(beam_profile_device.name, pos='beg')
+    twiss = model_design.get_twiss(beam_profile_device.device_name, pos='beg')
     return {"after_quad_rmat": after_quad_rmat, "design_twiss": twiss}
 
 
@@ -64,7 +75,7 @@ def multi_device_optics(
         time.sleep(2)
     model_live = _get_model_from_device(beam_profile_devices[-1], physics_model, use_design=False)
     beam_profile_device_names = [
-        beam_profile_device.name for beam_profile_device in beam_profile_devices
+        beam_profile_device.device_name for beam_profile_device in beam_profile_devices
     ]
     rmat = []
     ref_index = int(len(beam_profile_device_names) / 2)
@@ -96,23 +107,18 @@ def refresh_blem_model():
 
 def _get_model_from_device(device, physics_model, use_design=False):
     from meme.model import Model
+    import slac_db.device
 
-    # Look for device beam path in meme beam paths
-    beam_path = None
-    for bp in device.metadata.beam_path:
-        if bp in [
-            "CU_HXR",
-            "CU_SXR",
-            "CU_SPEC",
-            "SC_DIAG0",
-            "SC_BSYD",
-            "SC_HXR",
-            "SC_SXR",
-            "FACET2E",
-        ]:
-            beam_path = bp
-            break
+    # first meme beam path (alphabetically) whose areas include the device's
+    beam_path = next(
+        (
+            bp
+            for bp in sorted(_MEME_BEAM_PATHS)
+            if device.meta.area in slac_db.device.get_areas(bp)
+        ),
+        None,
+    )
     if beam_path is None:
-        raise ValueError("Valid beam path not found in device metadata.")
+        raise ValueError(f"no meme beam path for area={device.meta.area} {device}")
 
     return Model(beam_path, model_source=physics_model, use_design=use_design)

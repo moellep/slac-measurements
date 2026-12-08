@@ -1,11 +1,12 @@
 from abc import abstractmethod
 from typing import Any, Dict
 
-from slac_devices.device import Device
 from pydantic import (
     ConfigDict,
     SerializeAsAny,
+    field_serializer,
 )
+import slac_devices.element
 from typing import Optional
 
 import slac_measurements
@@ -73,7 +74,12 @@ class BeamProfileMeasurement(slac_measurements.measurement.Measurement):
 
     model_config = ConfigDict(arbitrary_types_allowed=True)
     name: str = "beam_profile"
-    beam_profile_device: Device
+    beam_profile_device: slac_devices.element.Device
+
+    @field_serializer("beam_profile_device")
+    def _serialize_beam_profile_device(self, device):
+        """Saved metadata: the device's slac-db metadata and accessor addresses"""
+        return device.meta_dump()
 
     @abstractmethod
     def measure(self) -> BeamProfileMeasurementResult:

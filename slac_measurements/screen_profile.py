@@ -77,7 +77,7 @@ class ScreenBeamProfileMeasurement(BeamProfileMeasurement):
         """
         images = []
         while len(images) < self.n_shots:
-            images.append(self.beam_profile_device.image)
+            images.append(self.beam_profile_device.get_image())
             # TODO: need to add a wait statement in here for images to update
 
         processed_images, offsets = self.image_processor.process(
@@ -158,9 +158,10 @@ class ScreenBeamProfileMeasurement(BeamProfileMeasurement):
         centroids = np.mean(np.array(centroids_all) + offsets, axis=0)
 
         # convert from pixels to microns
-        rms_sizes_all = np.array(rms_sizes_all) * self.beam_profile_device.resolution
-        rms_sizes = rms_sizes * self.beam_profile_device.resolution
-        centroids = centroids * self.beam_profile_device.resolution
+        r = self.beam_profile_device.get("resolution")
+        rms_sizes_all = np.array(rms_sizes_all) * r
+        rms_sizes = rms_sizes * r
+        centroids = centroids * r
 
         total_intensities = np.mean(total_intensities_all, axis=0)
         signal_to_noise_ratios = np.mean(signal_to_noise_ratios_all, axis=0)

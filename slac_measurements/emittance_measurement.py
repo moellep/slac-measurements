@@ -509,7 +509,9 @@ class QuadScanEmittance(Measurement):
         
         metadata = self.model_dump()
         if isinstance(self.beamsize_measurement, ScreenBeamProfileMeasurement):
-            metadata["resolution"] = self.beamsize_measurement.beam_profile_device.resolution
+            metadata["resolution"] = self.beamsize_measurement.beam_profile_device.get(
+                "resolution"
+            )
             metadata["image_data"] = {
                 str(sval): ele.model_dump()
                 for sval, ele in zip(self.scan_values, self._info)
@@ -631,8 +633,8 @@ class MultiDeviceEmittance(EmittanceMeasurementBase):
             Object containing the results of the emittance measurement
 
         """
-        beam_profile_devices_names = [measurement.beam_profile_device.name for measurement in self.beamsize_measurements]
-        beam_profile_devices_z = [measurement.beam_profile_device.sum_l_meters for measurement in self.beamsize_measurements]
+        beam_profile_devices_names = [measurement.beam_profile_device.device_name for measurement in self.beamsize_measurements]
+        beam_profile_devices_z = [measurement.beam_profile_device.meta.sum_l_meters for measurement in self.beamsize_measurements]
         metadata = self.model_dump()
         results_dict = emittance_dict | {
             "rms_beamsizes": beam_sizes,
