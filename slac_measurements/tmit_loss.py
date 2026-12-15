@@ -28,7 +28,7 @@ class TMITLoss(Measurement):
     def _setup_bpms(self) -> "TMITLoss":
         """Load BPMs from beampath and resolve upstream/downstream indices."""
         self._beampath_obj = create_beampath(self.beampath, device_types={"bpms"})
-        all_bpms = self._beampath_obj.bpms
+        all_bpms = self._beampath_obj.get_devices("bpms")
         if not all_bpms:
             raise LookupError("No BPMs found in beampath.")
         self.bpms = dict(

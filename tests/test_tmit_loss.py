@@ -52,9 +52,9 @@ def _make_mock_bpm(name, z_location, control_name):
 
 
 def _make_mock_beampath(bpm_dict, buffer_data=None):
-    """Create a mock Beampath with .bpms whose buffer_data returns buffer_data[name]."""
+    """Create a mock Beampath whose BPMs' buffer_data returns buffer_data[name]."""
     beampath = MagicMock()
-    beampath.bpms = bpm_dict
+    beampath.get_devices.return_value = bpm_dict
     for n, v in (buffer_data or {}).items():
         bpm_dict[n].buffer_data.return_value = v
     return beampath
