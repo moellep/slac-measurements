@@ -3,7 +3,7 @@
 import logging
 import time
 
-from slac_devices.wire import Wire
+from slac_devices.element.wire import Wire
 
 POLL_INTERVAL_S = 0.05  # 20 Hz
 SETTLE_THRESHOLD_UM = 50  # position change below this = stopped

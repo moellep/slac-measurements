@@ -3,8 +3,8 @@ from unittest import TestCase
 from unittest.mock import MagicMock, PropertyMock, patch, Mock
 import numpy as np
 
-from slac_devices.magnet import Magnet
-from slac_devices.screen import Screen
+from slac_devices.element.magnet import Magnet
+from slac_devices.element.screen import Screen
 from slac_measurements.emittance_measurement import (
     MultiDeviceEmittance,
     QuadScanEmittance,

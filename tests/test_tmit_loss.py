@@ -6,7 +6,7 @@ import numpy as np
 if "edef" not in sys.modules:
     sys.modules["edef"] = MagicMock()
 
-from slac_devices.wire import Wire
+from slac_devices.element.wire import Wire
 from slac_measurements.tmit_loss import TMITLoss
 from slac_timing import Buffer
 

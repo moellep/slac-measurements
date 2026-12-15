@@ -7,7 +7,8 @@ from threading import Thread
 
 import numpy as np
 
-from slac_devices.wire import Wire
+from slac_devices.element.wire import Wire
+import slac_measurements.device_compat
 from slac_measurements.wires.collection.results import (
     MeasurementMetadata,
     WireMeasurementCollectionResult,
@@ -38,13 +39,14 @@ def run_beamless_step_scan(
     Parameters
     ----------
     device : Wire
-        Initialized wire device (from slac_devices.reader.create_device).
+        Initialized wire device (from slac_devices.element.reader.create_device).
 
     Returns
     -------
     WireMeasurementCollectionResult
         Position array in raw_data[device.device_name], metadata with scan ranges.
     """
+    device = slac_measurements.device_compat.element_device(device)
     initialize_step_with_retry(device, logger)
     positions = get_step_positions(device)
 

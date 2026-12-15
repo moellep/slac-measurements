@@ -1,11 +1,12 @@
 import warnings
-from typing import Optional
+from typing import Annotated, Optional
 
 import numpy as np
 from pydantic import model_validator
-from slac_devices.beampath import Beampath
-from slac_devices.reader import create_beampath
-from slac_devices.wire import Wire
+from slac_devices.element.beampath import Beampath
+from slac_devices.element.reader import create_beampath
+from slac_devices.element.wire import Wire
+import slac_measurements.device_compat
 from slac_measurements.measurement import Measurement
 from slac_timing import Buffer
 
@@ -16,7 +17,7 @@ class TMITLoss(Measurement):
     name: str = "TMIT Loss"
     buffer: Buffer
     beampath: str
-    beam_profile_device: Wire
+    beam_profile_device: Annotated[Wire, slac_measurements.device_compat.ElementDevice]
 
     _beampath_obj: Optional[Beampath] = None
     bpms: Optional[dict] = None

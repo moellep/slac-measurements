@@ -4,7 +4,7 @@ from datetime import datetime
 from tempfile import TemporaryDirectory
 import numpy as np
 
-from slac_devices.wire import Wire
+from slac_devices.element.wire import Wire
 from slac_measurements.wires.scan import WireBeamProfileMeasurement
 from slac_measurements.wires.collection.results import (
     MeasurementMetadata,

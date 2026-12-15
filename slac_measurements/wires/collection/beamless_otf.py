@@ -5,7 +5,8 @@ from datetime import datetime
 
 import numpy as np
 
-from slac_devices.wire import Wire
+from slac_devices.element.wire import Wire
+import slac_measurements.device_compat
 from slac_measurements.wires.collection.results import (
     MeasurementMetadata,
     WireMeasurementCollectionResult,
@@ -26,7 +27,7 @@ def run_beamless_otf_scan(
     Parameters
     ----------
     device : Wire
-        Initialized wire device (from slac_devices.reader.create_device).
+        Initialized wire device (from slac_devices.element.reader.create_device).
     poll_interval_s : float
         Seconds between RBV reads (default 0.05 = 20 Hz).
 
@@ -35,6 +36,7 @@ def run_beamless_otf_scan(
     WireMeasurementCollectionResult
         Position array in raw_data[device.device_name], metadata with scan ranges.
     """
+    device = slac_measurements.device_compat.element_device(device)
     initialize_otf_with_retry(device, logger)
     positions = poll_motor_rbv(device, poll_interval_s)
 

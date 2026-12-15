@@ -1,7 +1,7 @@
 from abc import abstractmethod
 import time
 import enum
-from typing import Any, List, Literal, Optional
+from typing import Annotated, Any, List, Literal, Optional
 
 import numpy as np
 from numpy import ndarray
@@ -14,8 +14,9 @@ from pydantic import (
     PositiveFloat,
 )
 
-from slac_devices.magnet import Magnet
+from slac_devices.element.magnet import Magnet
 from slac_measurements.emittance import compute_emit_bmag, normalize_emittance
+import slac_measurements.device_compat
 from slac_measurements.measurement import Measurement
 from slac_measurements.screen_profile import ScreenBeamProfileMeasurement
 from slac_measurements.utils import (
@@ -345,7 +346,7 @@ class QuadScanEmittance(Measurement):
 
     energy: float
     scan_values: list[float]
-    magnet: Magnet
+    magnet: Annotated[Magnet, slac_measurements.device_compat.ElementDevice]
     beamsize_measurement: BeamProfileMeasurement
     _info: Optional[list] = []
 

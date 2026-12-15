@@ -1,6 +1,6 @@
 import unittest
 from unittest.mock import MagicMock
-from slac_devices.screen import Screen
+from slac_devices.element.screen import Screen
 from slac_measurements.screen_profile import (
     ScreenBeamProfileMeasurement,
     ScreenBeamProfileMeasurementResult,

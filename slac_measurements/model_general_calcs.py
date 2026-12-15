@@ -3,11 +3,12 @@ from typing import Dict, Union
 
 import numpy as np
 
-from slac_devices.magnet import Magnet
+from slac_devices.element.magnet import Magnet
 
-from slac_devices.screen import Screen
-from slac_devices.wire import Wire
+from slac_devices.element.screen import Screen
+from slac_devices.element.wire import Wire
 from slac_measurements.beam_profile import BeamProfileMeasurement
+import slac_measurements.device_compat
 
 _MEME_BEAM_PATHS = (
     "CU_HXR",
@@ -25,6 +26,8 @@ def quad_scan_optics(
     magnet: Magnet, beam_profile_device: Union[Screen, Wire], physics_model="BMAD"
 ) -> Dict:
     """Get rmat (6 x 6) from magnet to measurement device and twiss at measurement device"""
+    magnet = slac_measurements.device_compat.element_device(magnet)
+    beam_profile_device = slac_measurements.device_compat.element_device(beam_profile_device)
     # TODO: get optics from arbitrary devices (potentially in different beam lines)
     # have live BLEM model update
     if physics_model == "BLEM":
@@ -45,6 +48,8 @@ def get_optics_after_magnet(
     magnet: Magnet, beam_profile_device: Union[Screen, Wire], physics_model="BMAD"
 ) -> Dict:
     """Get rmat from end of magnet to measurement device"""
+    magnet = slac_measurements.device_compat.element_device(magnet)
+    beam_profile_device = slac_measurements.device_compat.element_device(beam_profile_device)
     # have live BLEM model update
     if physics_model == "BLEM":
         refresh_blem_model()
@@ -69,6 +74,7 @@ def multi_device_optics(
     beam_profile_devices: list[Union[Screen, Wire]], physics_model="BMAD"
 ) -> Dict:
     """Get rmat and twiss from reference device to all measurement devices"""
+    beam_profile_devices = [slac_measurements.device_compat.element_device(d) for d in beam_profile_devices]
     if physics_model == "BLEM":
         refresh_blem_model()
     else:
@@ -89,20 +95,35 @@ def multi_device_optics(
 
 
 def refresh_blem_model():
-    from epics import PV
-    import threading
+    """Update the live BLEM model and wait until it's done
 
+    Writing 1 to the BLEM device's ``model_ctrl`` (slac-db supplemental
+    device) starts the update; the IOC sets it back to 0 when the model is
+    ready. Waits for that 1 then 0, so the value the monitor reports first
+    (usually 0) doesn't end the wait.
+    """
+    import threading
+    import slac_devices.element
+
+    d = slac_devices.element.Device("BLEM")
+    started = threading.Event()
     done = threading.Event()
 
-    def on_change(pvname=None, value=None, **kwargs):
-        if value == 0:
+    def _on_update(update):
+        v = update.get("value")
+        if v is None:
+            return
+        if v != 0:
+            started.set()
+        elif started.is_set():
             done.set()
 
-    # writing 1 to model ctrl PV causes BLEM model to update
-    model_ctrl_pv = PV("BLEM:SYS0:1:MAT_MODEL:CTRL")
-    model_ctrl_pv.add_callback(on_change)
-    model_ctrl_pv.put(1, wait=True)  # blocks until write has processed
-    done.wait()  # blocks until ctrl PV has reset to 0
+    try:
+        d.accessor("model_ctrl").monitor(_on_update)
+        d.put("model_ctrl", 1)
+        done.wait()
+    finally:
+        d.destroy()
 
 
 def _get_model_from_device(device, physics_model, use_design=False):

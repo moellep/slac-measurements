@@ -1,9 +1,10 @@
-from slac_devices.screen import Screen
+from slac_devices.element.screen import Screen
 from slac_measurements.image.fit import ImageProjectionFit, ImageFit
 from slac_measurements.image.processing import ImageProcessor
 from pydantic import ConfigDict
-from typing import Optional
+from typing import Annotated, Optional
 
+import slac_measurements.device_compat
 from slac_measurements.utils import NDArrayAnnotatedType
 
 from slac_measurements.beam_profile import (
@@ -62,7 +63,7 @@ class ScreenBeamProfileMeasurement(BeamProfileMeasurement):
     """
 
     model_config = ConfigDict(arbitrary_types_allowed=True)
-    beam_profile_device: Screen
+    beam_profile_device: Annotated[Screen, slac_measurements.device_compat.ElementDevice]
     n_shots: int = 1
     image_processor: Optional[ImageProcessor] = ImageProcessor()
     beam_fit: ImageFit = ImageProjectionFit()

@@ -1,5 +1,6 @@
-from slac_devices.wire import Wire
+from slac_devices.element.wire import Wire
 import slac_measurements.beam_profile
+import slac_measurements.device_compat
 from slac_measurements.wires.collection.base import ScanMode, create_wire_collection
 from slac_measurements.wires.analysis.analysis import (
     FittingMethod,
@@ -11,14 +12,14 @@ from slac_measurements.wires.analysis.results import (
 from slac_measurements.wires.collection.results import (
     WireMeasurementCollectionResult,
 )
-from typing import Optional
+from typing import Annotated, Optional
 
 
 class WireBeamProfileMeasurement(slac_measurements.beam_profile.BeamProfileMeasurement):
     """Full wire scan: collect and analyze beam profile data."""
 
     name: str = "Wire Beam Profile Measurement"
-    beam_profile_device: Wire
+    beam_profile_device: Annotated[Wire, slac_measurements.device_compat.ElementDevice]
     beampath: str
     collection_result: Optional[WireMeasurementCollectionResult] = None
 

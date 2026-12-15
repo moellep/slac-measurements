@@ -3,7 +3,7 @@ from unittest import TestCase
 from unittest.mock import MagicMock, patch
 
 from pykern.pkcollections import PKDict
-from slac_devices.bpm import BPM
+from slac_devices.element.bpm import BPM
 from slac_devices.element import DeviceError
 
 from slac_measurements.wires.collection.base import BaseWireMeasurementCollection
@@ -25,7 +25,7 @@ def _collection(devices=None, **meta):
 
 
 class CreateDeviceDictionaryTest(TestCase):
-    @patch("slac_devices.reader.create_device")
+    @patch("slac_devices.element.reader.create_device")
     def test_create(self, create_device):
         def _create(name):
             if name.startswith("BAD"):
@@ -53,6 +53,7 @@ class GetDataFromBufferTest(TestCase):
         pmt.scan_buffer.return_value = 6
         c = _collection(charge_toroids=["BPM1"])
         c.beam_profile_device.scan_buffer.return_value = 7
+        c.beam_profile_device.scan_address.return_value = "WIRE:L3:1:POSN"
         c.devices = {
             "WS1": c.beam_profile_device,
             "PMT1": pmt,

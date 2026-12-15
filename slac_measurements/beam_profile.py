@@ -1,5 +1,5 @@
 from abc import abstractmethod
-from typing import Any, Dict
+from typing import Annotated, Any, Dict
 
 from pydantic import (
     ConfigDict,
@@ -10,6 +10,7 @@ import slac_devices.element
 from typing import Optional
 
 import slac_measurements
+import slac_measurements.device_compat
 import slac_measurements.measurement
 from slac_measurements.utils import NDArrayAnnotatedType
 
@@ -74,7 +75,7 @@ class BeamProfileMeasurement(slac_measurements.measurement.Measurement):
 
     model_config = ConfigDict(arbitrary_types_allowed=True)
     name: str = "beam_profile"
-    beam_profile_device: slac_devices.element.Device
+    beam_profile_device: Annotated[slac_devices.element.Device, slac_measurements.device_compat.ElementDevice]
 
     @field_serializer("beam_profile_device")
     def _serialize_beam_profile_device(self, device):

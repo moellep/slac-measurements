@@ -2,14 +2,15 @@ import logging
 from abc import ABC, abstractmethod
 from datetime import datetime
 from pathlib import Path
-from typing import ClassVar, Literal
+from typing import Annotated, ClassVar, Literal
 
 from typing_extensions import Self
 
 from pydantic import model_validator
-from slac_devices.wire import Wire
+from slac_devices.element.wire import Wire
 from slac_timing import Buffer
 import slac_measurements.beam_profile
+import slac_measurements.device_compat
 import slac_measurements.wires.collection.buffer
 from slac_measurements.wires.collection.results import (
     MeasurementMetadata,
@@ -45,7 +46,7 @@ class BaseWireMeasurementCollection(
     """
 
     name: str = "Wire Beam Profile Measurement"
-    beam_profile_device: Wire
+    beam_profile_device: Annotated[Wire, slac_measurements.device_compat.ElementDevice]
     beampath: str
     buffer: Buffer | None = None
     devices: dict | None = None
@@ -121,7 +122,7 @@ class BaseWireMeasurementCollection(
         """Create dictionary of required devices. Includes the wire device and detectors."""
 
         import slac_devices.element
-        import slac_devices.reader
+        import slac_devices.element.reader
         import slac_measurements.tmit_loss
 
         def _instantiate_device(name: str):
@@ -134,7 +135,7 @@ class BaseWireMeasurementCollection(
                     beampath=self.beampath,
                 )
             try:
-                return slac_devices.reader.create_device(name)
+                return slac_devices.element.reader.create_device(name)
             except slac_devices.element.DeviceError as e:
                 self.logger.warning("Skipping device %s: %s", name, e)
                 return None
@@ -196,14 +197,13 @@ class BaseWireMeasurementCollection(
         ``position[i]`` and ``detector[i]`` correspond to the same BSA pulse.
         """
 
-        import slac_devices.bpm
+        import slac_devices.element.bpm
         import slac_measurements.tmit_loss
 
         charge_toroid_names = self.beam_profile_device.meta.get("charge_toroids") or []
 
         wire_device = self.devices[self.beam_profile_device.device_name]
-        # POSIT: same PV as Wire.scan_buffer
-        position_pv = f"{wire_device.meta.cs_name}:POSN"
+        position_pv = wire_device.scan_address()
         self.buffer.calibrate_trim(position_pv)
 
         self.logger.info("Getting data from timing buffer ...")
@@ -217,7 +217,7 @@ class BaseWireMeasurementCollection(
             k = dict(retries=3, retry_delay=3.0, pad=True)
             rv = d.scan_buffer(self.buffer, **k)
             if device_name in charge_toroid_names and isinstance(
-                d, slac_devices.bpm.BPM
+                d, slac_devices.element.bpm.BPM
             ):
                 rv["tmit"] = d.buffer_data(self.buffer, "tmit", **k)
             return rv
